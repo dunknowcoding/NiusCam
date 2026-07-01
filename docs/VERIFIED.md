@@ -4,6 +4,27 @@ These results were reproduced on physical hardware with Arduino-ESP32 3.3.10. Th
 
 All bundled examples compile with Arduino-ESP32 3.0.7 and 3.3.10. Hardware results below use 3.3.10.
 
+This page intentionally reports only reproducible outcomes. Development ports,
+card brands, private network configuration, raw captures, and diagnostic logs
+are not part of the public library documentation.
+
+## Validation scope
+
+| Gate | Coverage | Outcome |
+| --- | --- | --- |
+| Arduino library structure | Release archive, strict Arduino lint and Library Manager submission rules | No errors or warnings |
+| Compile matrix | 6 public examples x 3 board targets x Arduino-ESP32 3.0.7 and 3.3.10 | 36 / 36 passed |
+| Sensor identity and controls | OV2640 on two boards; OV3660 on XIAO Sense | Correct identity; supported controls passed |
+| Format and frame-size capability | JPEG, grayscale, RGB565, YUV422, RGB888 where represented as supported | Supported combinations captured; unsupported combinations rejected |
+| Storage integrity | Mount, deterministic write/flush, unmount/remount, checksum readback, capacity/free-space query, sequential JPEG validation | Passed on all three boards |
+| Endurance and recovery | One-hour capture per board plus lifecycle recovery | Passed without corruption, reset, or sustained memory decline |
+| Optional transports | HTTP snapshot, MJPEG, and UDP on the same local link | Completed with reconnect and decoded-frame checks |
+| Image equivalence | Direct bundled driver versus NiusCam at identical settings | No re-encoding; measurements remained closely aligned |
+
+The full user-facing setup and compatibility boundaries are documented in
+[Getting started](GETTING_STARTED.md), [Supported hardware](HARDWARE.md), and
+[Configuration](CONFIGURATION.md).
+
 ## Camera and storage endurance
 
 | Board | Sensor | Duration | Valid JPEG frames | Capture/corruption failures | Atomic SD writes | Recovery |
