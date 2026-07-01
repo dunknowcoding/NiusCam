@@ -1,0 +1,6 @@
+NiusCam
+Copyright 2026 dunknowcoding
+
+This product is designed to use the esp32-camera component distributed with
+Arduino-ESP32. esp32-camera is licensed under the Apache License, Version 2.0,
+and is not copied into this repository.

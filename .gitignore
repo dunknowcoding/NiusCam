@@ -1,0 +1,33 @@
+# Private development material (never publish)
+/.private/
+/.tools/
+/.build/
+/.artifacts/
+/.captures/
+/.decoded/
+/.benchmarks/
+/.tests-private/
+/.viewer/
+/.credentials/
+/.logs/
+/TECHNICAL_ROUTE.md
+/ROADMAP_PRIVATE.md
+/TEST_DETAILS.md
+/HARDWARE_NOTES.md
+/.development
+
+# Tool and editor output
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.bin
+*.elf
+*.map
+*.d
+*.o
+*.a
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
