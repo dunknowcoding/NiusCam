@@ -64,7 +64,7 @@ Result begin(const BoardProfile &board, const Config &config);
 In actual code these are called as `camera.begin(...)`. Startup validates the
 configuration, checks it against the expected sensor capabilities, initializes
 the camera driver, detects the physical sensor, optionally enforces identity,
-and applies capability-gated PSRAM DMA.
+and activates the selected staged or capability-gated direct DMA path.
 
 Calling `begin()` on an already initialized object returns `InvalidState`.
 
@@ -145,20 +145,28 @@ Pointers from `data()` and `native()` become invalid after release. Do not call
 ## `Config`
 
 `Config` contains `profile`, `pixelFormat`, `frameSize`, `jpegQuality`,
-`frameBuffers`, `bufferLocation`, `grabMode`, `xclkHz`, `psramDma`, and
-`validateSensor`.
+`frameBuffers`, `bufferLocation`, `grabMode`, `xclkHz`, `dmaMode`, the legacy
+`psramDma` compatibility flag, and `validateSensor`.
 
 ```cpp
 Config config;          // Balanced
 config.useEco();        // Replace every field with Eco defaults
 config.useBalanced();   // Replace every field with Balanced defaults
 config.useTurbo();      // Replace every field with Turbo defaults
+config.useStagedDma();  // Select the portable staged path
+config.useDirectDma();  // Select and tune the optional direct path
 ```
 
 Static factories `Config::Eco()`, `Config::Balanced()`, and `Config::Turbo()`
 are also available, but object methods are preferred in examples for clarity.
 See [Configuration and profiles](CONFIGURATION.md) for exact values, formats,
 frame sizes, memory behavior, and tuning.
+
+`useDirectDma()` is currently hardware-verified for ESP32-S3 with OV5640 QSXGA
+JPEG. It selects two or more Latest-mode PSRAM buffers, a safe JPEG-quality
+floor, and 20 MHz XCLK. `camera.begin()` rejects direct requests outside the
+verified constraints. `useStagedDma()` restores the default camera-GDMA to
+internal-SRAM path followed by the driver copy into the PSRAM frame buffer.
 
 ## Board profiles
 
@@ -175,8 +183,10 @@ Result result = camera.begin(board);
 
 `BoardProfile` contains a name, `CameraPins`, `StoragePins`, expected
 `SensorModel`, verification metadata, and an optional `CameraModuleInfo`
-pointer. Module metadata describes declared lens angle, IR wavelength, flex
-cable length, autofocus, and night-vision properties. See
+pointer. Module metadata describes the lens angle and flex-cable length plus
+`declaredOpticalFilter`, `declaredIrPassWavelengthNm`, and
+`declaredNightVisionCapable`. These fields record vendor claims; they do not
+constitute spectral verification or imply an integrated IR illuminator. See
 [Supported hardware](HARDWARE.md) before creating a custom profile.
 
 Generic built-in profiles auto-detect OV2640, OV3660, or OV5640 on the selected
@@ -184,10 +194,18 @@ board wiring. Exact module methods are available when sensor mismatch rejection
 and optical metadata are required:
 
 - `Esp32S3CamOv2640Standard()`
+- `Esp32S3CamOv5640Fixed130()`
 - `Esp32S3CamOv5640Autofocus50mm()`
 - `AiThinkerEsp32CamOv2640Wide850nm()`
+- `AiThinkerEsp32CamOv5640Fixed65()`
 - `XiaoEsp32S3SenseOv3660Standard()`
 - `XiaoEsp32S3SenseOv2640Wide650nm()`
+
+An exact profile validates the detected sensor ID; it cannot identify how a
+vendor routed that sensor on the flex. Before using the OV5640 profile, compare
+the module datasheet with the
+[supported 24-pin DVP layout](HARDWARE.md#supported-24-pin-ov5640-dvp-layout).
+MIPI CSI-2 variants are not supported by the ESP32 camera peripheral.
 
 ## OV5640 autofocus
 
@@ -329,6 +347,8 @@ bypass portable validation and can make the current `Config` description stale.
 | `psramAvailable` | Arduino core detected PSRAM |
 | `psramDmaRequested` | Current config requested DMA |
 | `psramDmaEnabled` | Capability-gated DMA path was actually enabled |
+| `dmaModeRequested` | Typed requested mode: Staged or Direct |
+| `dmaModeActive` | Typed active mode after initialization |
 | `sensor` / `sensorPid` | Detected sensor identity |
 | `freeHeap` / `freePsram` | Current free memory snapshots |
 | `powerState` | Current NiusCam camera lifecycle state |

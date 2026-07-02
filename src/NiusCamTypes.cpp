@@ -47,15 +47,26 @@ static const CameraPins kXiaoCameraPins = {
 static const StoragePins kXiaoStoragePins = {StorageBus::Spi, 7, 9, 8, 21};
 
 static const CameraModuleInfo kOv2640Standard66 = {
-    "OV2640 standard 66-degree", 66, 0, 0, false, false};
+    "OV2640 standard 66-degree", 66, 0, 0, false, false,
+    OpticalFilter::Unspecified};
 static const CameraModuleInfo kOv3660Standard66 = {
-    "OV3660 standard 66-degree", 66, 0, 0, false, false};
+    "OV3660 standard 66-degree", 66, 0, 0, false, false,
+    OpticalFilter::Unspecified};
 static const CameraModuleInfo kOv5640Autofocus50mm = {
-    "OV5640 autofocus, 50 mm flex cable", 0, 0, 50, true, false};
+    "DVP-wired OV5640 autofocus, 50 mm flex cable", 0, 0, 50, true, false,
+    OpticalFilter::Unspecified};
+static const CameraModuleInfo kOv5640Fixed65 = {
+    "OV5640 fixed-focus 65-degree", 65, 0, 0, false, false,
+    OpticalFilter::Unspecified};
+static const CameraModuleInfo kOv5640Fixed130 = {
+    "OV5640 fixed-focus 130-degree", 130, 0, 0, false, false,
+    OpticalFilter::Unspecified};
 static const CameraModuleInfo kOv2640Wide650nm = {
-    "OV2640 160-degree, 650 nm IR", 160, 650, 0, false, false};
+    "OV2640 160-degree, seller-declared 650 nm IR-cut filter", 160, 0, 0,
+    false, false, OpticalFilter::IrCut650nm};
 static const CameraModuleInfo kOv2640Wide850nmNight = {
-    "OV2640 160-degree, 850 nm IR night vision", 160, 850, 0, false, true};
+    "OV2640 160-degree, seller-declared visible + 850 nm dual-pass filter",
+    160, 850, 0, false, true, OpticalFilter::VisibleAnd850nmDualPass};
 
 static const BoardProfile kS3CamAuto = {
     "ESP32-S3-CAM N16R8",
@@ -74,12 +85,20 @@ static const BoardProfile kS3CamOv2640Standard = {
     &kOv2640Standard66};
 
 static const BoardProfile kS3CamOv5640Autofocus = {
-    "ESP32-S3-CAM N16R8 with OV5640 autofocus",
+    "ESP32-S3-CAM N16R8 with DVP OV5640 autofocus",
     kS3CameraPins,
     kS3StoragePins,
     SensorModel::OV5640,
     false,
     &kOv5640Autofocus50mm};
+
+static const BoardProfile kS3CamOv5640Fixed130 = {
+    "ESP32-S3-CAM N16R8 with fixed-focus OV5640 130-degree",
+    kS3CameraPins,
+    kS3StoragePins,
+    SensorModel::OV5640,
+    true,
+    &kOv5640Fixed130};
 
 static const BoardProfile kAiThinkerAuto = {
     "AI-Thinker ESP32-CAM",
@@ -90,12 +109,20 @@ static const BoardProfile kAiThinkerAuto = {
     nullptr};
 
 static const BoardProfile kAiThinkerOv2640Wide850nm = {
-    "AI-Thinker ESP32-CAM with wide-angle OV2640 night vision",
+    "AI-Thinker ESP32-CAM with seller-declared 850 nm OV2640 optics",
     kAiThinkerCameraPins,
     kAiThinkerStoragePins,
     SensorModel::OV2640,
     true,
     &kOv2640Wide850nmNight};
+
+static const BoardProfile kAiThinkerOv5640Fixed65 = {
+    "AI-Thinker ESP32-CAM with fixed-focus OV5640 65-degree",
+    kAiThinkerCameraPins,
+    kAiThinkerStoragePins,
+    SensorModel::OV5640,
+    true,
+    &kOv5640Fixed65};
 
 static const BoardProfile kXiaoAuto = {
     "Seeed Studio XIAO ESP32-S3 Sense",
@@ -178,11 +205,17 @@ const BoardProfile &BoardProfiles::XiaoEsp32S3Sense() { return kXiaoAuto; }
 const BoardProfile &BoardProfiles::Esp32S3CamOv2640Standard() {
   return kS3CamOv2640Standard;
 }
+const BoardProfile &BoardProfiles::Esp32S3CamOv5640Fixed130() {
+  return kS3CamOv5640Fixed130;
+}
 const BoardProfile &BoardProfiles::Esp32S3CamOv5640Autofocus50mm() {
   return kS3CamOv5640Autofocus;
 }
 const BoardProfile &BoardProfiles::AiThinkerEsp32CamOv2640Wide850nm() {
   return kAiThinkerOv2640Wide850nm;
+}
+const BoardProfile &BoardProfiles::AiThinkerEsp32CamOv5640Fixed65() {
+  return kAiThinkerOv5640Fixed65;
 }
 const BoardProfile &BoardProfiles::XiaoEsp32S3SenseOv3660Standard() {
   return kXiaoOv3660Standard;
@@ -229,6 +262,7 @@ Config &Config::useEco() {
   bufferLocation = BufferLocation::Psram;
   grabMode = GrabMode::WhenEmpty;
   xclkHz = 10000000;
+  dmaMode = DmaMode::Staged;
   psramDma = false;
   validateSensor = true;
   return *this;
@@ -243,6 +277,7 @@ Config &Config::useBalanced() {
   bufferLocation = BufferLocation::Psram;
   grabMode = GrabMode::Latest;
   xclkHz = 20000000;
+  dmaMode = DmaMode::Staged;
   psramDma = false;
   validateSensor = true;
   return *this;
@@ -257,8 +292,27 @@ Config &Config::useTurbo() {
   bufferLocation = BufferLocation::Psram;
   grabMode = GrabMode::Latest;
   xclkHz = 20000000;
-  psramDma = true;
+  dmaMode = DmaMode::Staged;
+  psramDma = false;
   validateSensor = true;
+  return *this;
+}
+
+Config &Config::useStagedDma() {
+  dmaMode = DmaMode::Staged;
+  psramDma = false;
+  return *this;
+}
+
+Config &Config::useDirectDma() {
+  dmaMode = DmaMode::Direct;
+  psramDma = false;
+  if (jpegQuality < 16)
+    jpegQuality = 16;
+  if (frameBuffers < 2)
+    frameBuffers = 2;
+  grabMode = GrabMode::Latest;
+  xclkHz = 20000000;
   return *this;
 }
 

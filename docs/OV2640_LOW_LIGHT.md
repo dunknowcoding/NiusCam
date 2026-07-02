@@ -53,10 +53,11 @@ normal high-frame-rate workload.
 ## What software can and cannot provide
 
 Automatic frame-rate control improves exposure when some light is present. It
-does not generate infrared illumination. A module sold as 650 nm or 850 nm may
-be NoIR/IR-sensitive, may include an optical filter, or may expect a separate
-IR LED assembly. Exact wavelength and illuminator output cannot be established
-from an RGB screenshot alone.
+does not generate infrared illumination. For the documented replacement family,
+650 nm denotes the daylight IR-cut option, while the 850 nm night option uses a
+visible + 850 nm dual-pass filter. Neither camera module includes an IR emitter;
+the dual-pass version requires a separate 850 nm illuminator in true darkness.
+Exact spectral transmission cannot be established from an RGB screenshot alone.
 
 The AI-Thinker replacement module produced usable color images in a room lit
 only by PC monitors after the documented 60 Hz timing was applied. No automatic

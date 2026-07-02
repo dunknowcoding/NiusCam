@@ -64,8 +64,8 @@ also provide the actuator supply and expose a compatible autofocus lens drive.
 The parallel DVP signals, clock, voltage rails, connector orientation, and pin
 mapping must match the board profile.
 
-The exact ESP32-S3-CAM profile is available when module identity validation is
-useful:
+An exact profile is available for an electrically compatible, DVP-wired
+OV5640 AF module when sensor identity validation is useful:
 
 ```cpp
 Camera camera;
@@ -78,18 +78,20 @@ Result result = camera.begin(board, config);
 Normal sketches should start with `camera.begin()`. The default board profile
 auto-detects OV2640 or OV5640 while retaining the board's wiring.
 
+This profile does not make a MIPI module compatible with the ESP32 DVP port.
+In particular, the tested 50 mm flex marked `DC-5640` routes pins 12/14,
+16/18, and 20/22 as two MIPI data lanes and a MIPI clock lane. It is not a DVP
+module and must not be used with this profile.
+
 ## Verification boundary
 
-The installed OV5640 module was identified as PID `0x5640`; firmware loading,
-single-shot triggering, and focused status `0x10` were reproduced. Five focus
-cycles passed with 3.095-second mean latency and a 2.975-3.191 second range. Its
-SCCB control and internal autofocus paths therefore work.
+The installed `DC-5640` responded with PID `0x5640`, accepted autofocus
+firmware, and returned status `0x10`. The seller's module drawing subsequently
+confirmed that its flex is wired for MIPI CSI-2, while the ESP32-S3 camera port
+accepts parallel DVP. It also requires a dedicated actuator supply on the flex
+that the published OV2640 baseboard connector does not provide.
 
-That particular installed module did not deliver VSYNC, HREF, or PCLK to the
-board connector in JPEG or RGB565 tests. DVP mode, clocks, output enables, and
-manual pad-level toggles were verified at sensor-register level; the commanded
-sync levels did not appear at the corresponding ESP32 GPIO inputs. NiusCam
-therefore does not claim a captured image, FPS, or image-quality result for that
-module.
-This distinction matters: successful register access and autofocus do not prove
-that a replacement module is electrically compatible on its frame-data bus.
+Those command/status results verify only SCCB communication and the sensor's
+internal AF state machine. Without a captured image or independently observed
+lens travel, they do **not** verify physical autofocus. NiusCam therefore makes
+no capture, FPS, image-quality, or physical-focus claim for that module.

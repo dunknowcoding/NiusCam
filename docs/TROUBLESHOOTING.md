@@ -103,12 +103,9 @@ not prove that VSYNC, HREF, PCLK, and D0-D7 are electrically compatible.
   from JPEG configuration and toward clock, power, connector, or DVP wiring.
 - Do not process a supposed frame when VSYNC, HREF, and PCLK remain static;
   resolve the electrical interface first.
-- Run the `PinDiscovery` example (OV5640) for a per-line verdict. It commands
-  each sensor pad into GPIO mode over SCCB, drives it, and scans every safe
-  ESP32-S3 GPIO for a pin that follows - so it distinguishes a *remappable*
-  alternative pinout (signals found on unexpected GPIOs) from a *hardware*
-  contact fault (a pad that reaches no GPIO at all). Lines that never arrive
-  cannot be recovered by any capture configuration.
+- A flex marked `DC-5640` with `MDP1/MDN1`, `MCP/MCN`, and `MDP0/MDN0` in its
+  pin table is MIPI CSI-2 and is incompatible with the ESP32 parallel camera
+  port. Select a module whose table explicitly lists DVP data pins and PCLK.
 
 ### Image is mirrored, upside down, dark, or incorrectly colored
 
@@ -122,6 +119,21 @@ not prove that VSYNC, HREF, PCLK, and D0-D7 are electrically compatible.
 - For OV2640 low-light use, apply the documented 50/60 Hz automatic frame-rate
   control after selecting the final resolution. This trades FPS for exposure
   and does not power an IR emitter; see [OV2640 low-light timing](OV2640_LOW_LIGHT.md).
+
+### Image contains only soft color regions or large light circles
+
+A threaded fixed-focus lens can arrive far outside its usable focus position.
+The resulting frame may look like irregular color data even when capture is
+electrically correct.
+
+- Remove any protective cap or film; do not remove the lens itself.
+- Point the camera at text or another high-contrast target 1-2 meters away.
+- Rotate the threaded lens slowly while watching a VGA preview, then secure it
+  at the sharpest position.
+- Use the internal test pattern as a diagnostic: a sharp color bar with a
+  blurred natural image confirms the digital capture path but not lens focus.
+- Do not use JPEG size or a numerical sharpness score alone to declare success;
+  inspect the decoded frame for recognizable scene detail.
 
 ## Memory and stability
 

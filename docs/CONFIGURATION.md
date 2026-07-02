@@ -17,7 +17,8 @@ fields that matter to the application, then pass it to the camera.
 | `bufferLocation` | `Psram` | `Psram` | `Psram` |
 | `grabMode` | `WhenEmpty` | `Latest` | `Latest` |
 | `xclkHz` | 10,000,000 | 20,000,000 | 20,000,000 |
-| `psramDma` | `false` | `false` | `true` |
+| `dmaMode` | `Staged` | `Staged` | `Staged` |
+| `psramDma` | `false` | `false` | `false` |
 | `validateSensor` | `true` | `true` | `true` |
 
 `Config config;` starts with Balanced defaults.
@@ -43,8 +44,8 @@ buffer and DMA request.
 
 Turbo prioritizes delivered frame rate and low-latency consumption. Three
 buffers let capture continue while the application handles the newest frame.
-It requests PSRAM DMA, but NiusCam enables that request only when the SoC,
-Arduino-ESP32 version, and detected sensor support the verified path.
+Like every standard profile, it uses staged DMA. Direct PSRAM DMA is selected
+separately because its valid combinations are narrower than a general profile.
 
 More buffers consume more PSRAM. Turbo does not improve the sensor's optical
 exposure time or maximum output rate, and it can increase current consumption.
@@ -86,7 +87,8 @@ Result result = camera.reconfigure(config);
 | `bufferLocation` | PSRAM or internal DRAM | PSRAM is recommended for camera images; DRAM is limited and best reserved for small frames |
 | `grabMode` | What happens when buffers are occupied | `WhenEmpty` waits; `Latest` keeps acquisition moving and favors the newest frame |
 | `xclkHz` | External sensor clock | Accepted range 1-40 MHz; use verified profile values unless the sensor datasheet and board signal integrity justify a change |
-| `psramDma` | Request direct DMA to PSRAM | Capability-gated and available only on supported ESP32-S2/S3/core/sensor paths |
+| `dmaMode` | Staged or direct camera DMA | Prefer `useStagedDma()` and `useDirectDma()` so related fields stay consistent |
+| `psramDma` | Compatibility alias for 0.1.x sketches | Setting it to `true` requests direct mode; new code should use `useDirectDma()` |
 | `validateSensor` | Enforce expected sensor identity | Keep enabled for built-in profiles; disabling it removes an important wiring/profile safety check |
 
 ## Pixel formats
@@ -120,7 +122,7 @@ and pixel format.
 | `FHD` | 1920 x 1080 | `PHD` | 720 x 1280 |
 | `P3MP` | 864 x 1536 | `QXGA` | 2048 x 1536 |
 | `QHD` | 2560 x 1440 | `WQXGA` | 2560 x 1600 |
-| `P_FHD` | 1080 x 1920 | `QSXGA` | 2560 x 1920 |
+| `P_FHD` | 1920 x 1080 | `QSXGA` | 2560 x 1920 |
 
 Before reconfiguration, check a combination against the active sensor:
 
@@ -151,12 +153,51 @@ A practical tuning order is:
   the manufacturer's 24 MHz automatic low-light timing, see
   [OV2640 low-light timing](OV2640_LOW_LIGHT.md).
 - OV5640 supports the larger `QSXGA` capability range and optional autofocus.
-  Include `<NiusCamAutofocus.h>` only when an AF lens is installed.
+  Include `<NiusCamAutofocus.h>` only when an AF lens is installed and its
+  actuator supply is present. Verify the exact vendor flex against the
+  [supported 24-pin DVP layout](HARDWARE.md#supported-24-pin-ov5640-dvp-layout);
+  the same sensor is sold on incompatible MIPI and DVP modules.
+  Staged DMA supports the complete verified resolution range. Optional direct
+  PSRAM DMA is verified for QSXGA JPEG on ESP32-S3 with the configuration
+  selected by `useDirectDma()`.
 - A replacement module must preserve the board's DVP pinout, voltage rails,
   clocking, and connector orientation. Detecting the sensor over SCCB does not
   prove that its parallel frame bus is compatible.
 - IR illumination and mechanical IR-cut filters are application-controlled
   unless the module exposes them through a separately configured GPIO path.
+
+## DMA modes
+
+The camera peripheral always uses DMA. The mode controls where that DMA writes:
+
+| Mode | Data path | Guidance |
+| --- | --- | --- |
+| Staged | Camera GDMA to internal SRAM, then driver copy to the PSRAM frame buffer | Default; supports the complete capability table |
+| Direct | Camera GDMA directly to PSRAM | Explicit opt-in; reduces staged-copy CPU work but has stricter timing and buffering constraints |
+
+Use object methods rather than coordinating the dependent fields manually:
+
+```cpp
+Config config;
+config.useBalanced();
+config.frameSize = FrameSize::QSXGA;
+config.useDirectDma();
+```
+
+For the verified ESP32-S3/OV5640 direct path, `useDirectDma()` selects:
+
+- JPEG output at QSXGA, 2560 x 1920, chosen by the application before the call
+- JPEG quality value 16 or higher
+- At least two PSRAM frame buffers
+- Latest-frame grab mode
+- 20 MHz XCLK
+- Arduino-ESP32 3.3 or newer
+
+NiusCam rejects unsupported direct combinations during `camera.begin()`; it
+does not silently fall back. Direct mode is not a universal speed switch. It
+removes the staged CPU copy, while sensor exposure, JPEG size, PSRAM arbitration,
+and buffering can still make delivered FPS equal to or lower than staged mode.
+Call `useStagedDma()` to return to the portable default.
 
 ## Buffer behavior and frame ownership
 
@@ -218,8 +259,9 @@ Serial.println(info.psramDmaRequested ? "DMA requested" : "DMA not requested");
 Serial.println(info.psramDmaEnabled ? "DMA enabled" : "DMA not enabled");
 ```
 
-On Arduino-ESP32 versions before the required camera API, on the original
-ESP32, or on a capability-vetoed sensor, `psramDmaEnabled` remains false.
+`dmaModeRequested` and `dmaModeActive` provide the typed equivalent. Direct
+requests that cannot be honored make `camera.begin()` return `Unsupported`;
+they do not appear as a successful staged initialization.
 
 ## Native access
 

@@ -109,6 +109,7 @@ public:
 private:
   Result initialize();
   camera_config_t nativeConfig() const;
+  bool directDmaRequested() const;
   const BoardProfile *board_;
   Config config_;
   bool initialized_;

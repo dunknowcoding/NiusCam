@@ -7,8 +7,10 @@ AutofocusMode	KEYWORD1
 AutofocusStatus	KEYWORD1
 Ov2640Controls	KEYWORD1
 Config	KEYWORD1
+DmaMode	KEYWORD1
 Result	KEYWORD1
 SensorCapabilities	KEYWORD1
+OpticalFilter	KEYWORD1
 Storage	KEYWORD1
 HttpStreamServer	KEYWORD1
 UdpFrameSender	KEYWORD1
@@ -16,6 +18,8 @@ begin	KEYWORD2
 useEco	KEYWORD2
 useBalanced	KEYWORD2
 useTurbo	KEYWORD2
+useStagedDma	KEYWORD2
+useDirectDma	KEYWORD2
 capture	KEYWORD2
 reconfigure	KEYWORD2
 recover	KEYWORD2

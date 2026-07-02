@@ -11,7 +11,8 @@ NiusCam provides a small, typed C++ interface for camera capture, sensor
 control, microSD storage, browser streaming, and low-latency UDP delivery. It
 uses the `esp32-camera` driver already bundled with Arduino-ESP32, then adds
 board-aware configuration, safe frame ownership, capability checks, recovery,
-and optional modules that are removed by the linker when unused.
+an optional NiusCam-managed direct-PSRAM DMA mode for the verified OV5640/S3
+path, and optional modules that are removed by the linker when unused.
 
 The library is designed for common e-commerce camera boards and for projects
 that need to move beyond a one-file camera demo without inheriting a large web
@@ -29,6 +30,7 @@ application or a second camera-driver package.
   controlled reconfiguration, and recovery
 - Optional OV5640 single-shot and continuous autofocus control
 - Optional OV2640 datasheet-based automatic low-light frame-rate control
+- Optional validated OV5640 direct-to-PSRAM DMA at full resolution
 - Optional atomic JPEG storage with progress, throughput, and ETA reporting
 - Optional HTTP snapshots and MJPEG browser streaming
 - Optional versioned UDP framing with sequence metadata and CRC32
@@ -39,10 +41,11 @@ application or a second camera-driver package.
 | Camera module / board | Camera sensor | Maximum native sensor size | microSD interface | Status |
 | --- | --- | ---: | --- | --- |
 | ESP32-S3-CAM N16R8 | OV2640, standard 66-degree lens | 1600 x 1200 | SD_MMC, 1-bit | Camera and storage verified |
-| ESP32-S3-CAM N16R8 | OV5640 AF, 50 mm flex | 2592 x 1944 | SD_MMC, 1-bit | Identity, configuration, and autofocus verified; frame bus not verified on the installed module |
-| AI-Thinker ESP32-CAM | OV2640, 160-degree lens, 850 nm IR/night-vision assembly | 1600 x 1200 | SD_MMC, 1-bit | Capture and wide-angle output verified |
+| ESP32-S3-CAM N16R8 | OV5640 fixed-focus, 130-degree lens | 2592 x 1944 | SD_MMC, 1-bit | Focused 2560 x 1920 scene and optional direct-PSRAM DMA verified |
+| AI-Thinker ESP32-CAM | OV2640, 160-degree lens, seller-declared visible + 850 nm dual-pass filter | 1600 x 1200 | SD_MMC, 1-bit | Capture and wide-angle output verified; optical passband unverified |
+| AI-Thinker ESP32-CAM | OV5640 fixed-focus, 65-degree lens | 2592 x 1944 | SD_MMC, 1-bit | Sensor and sharp decoded 2560 x 1920 JPEG verified |
 | Seeed Studio XIAO ESP32-S3 Sense | OV3660, standard 66-degree lens | 2048 x 1536 | SPI | Camera and storage verified |
-| Seeed Studio XIAO ESP32-S3 Sense | OV2640, 160-degree lens, 650 nm IR | 1600 x 1200 | SPI | Capture and wide-angle output verified |
+| Seeed Studio XIAO ESP32-S3 Sense | OV2640, 160-degree lens, seller-declared 650 nm IR-cut filter | 1600 x 1200 | SPI | Capture and wide-angle output verified; optical cutoff unverified |
 
 ### Sensor support
 
@@ -50,14 +53,28 @@ application or a second camera-driver package.
 | --- | --- | --- |
 | OV2640 | Hardware verified | JPEG, grayscale, RGB565, YUV422, and RGB888 capability paths; sharpness and denoise are not exposed by the bundled sensor driver |
 | OV3660 | Hardware verified | JPEG and grayscale through 2048 x 1536; capability-gated RGB modes; sharpness and denoise available |
-| OV5640 | Driver and autofocus implemented; module-dependent frame path | Recognized through 2592 x 1944. The installed ESP32-S3 module completed sensor setup and autofocus, but did not output frame timing on its parallel bus |
+| OV5640 | Hardware verified on two DVP boards | Fixed-focus capture verified at 2560 x 1920; sensor native array is 2592 x 1944; optional AF controller requires compatible actuator hardware |
 
 Different view angles, focal lengths, fixed-focus lenses, IR-cut filters, and
 night-vision assemblies normally do not require a different software driver if
 the sensor model and electrical pinout are unchanged. A module with different
 wiring needs a custom `BoardProfile`.
 
-Lens angle and IR wavelength are descriptive module metadata. A decoded RGB
+> [!WARNING]
+> The tested 50 mm `DC-5640` autofocus flex is a two-lane **MIPI CSI-2**
+> module, despite being sold alongside ESP32 camera products. Its pins 12-22
+> carry MIPI differential lanes rather than the DVP pixel bus required by the
+> ESP32-S3. SCCB can still identify the sensor, but this module cannot deliver
+> frames through an ESP32-S3-CAM DVP connector. Use an explicitly documented
+> 24-pin DVP OV5640 module; connector size and sensor name alone are not enough.
+> Compare the vendor's complete table with the
+> [supported 24-pin DVP layout](docs/HARDWARE.md#supported-24-pin-ov5640-dvp-layout)
+> before powering the module; voltage rails and AF power must match as well as
+> signal names.
+
+Lens angle and optical-filter type are descriptive module metadata. The seller's
+650 nm option is an IR-cut daylight filter; its 850 nm night option is a
+visible-light + 850 nm dual-pass filter, not an IR emitter. A decoded RGB
 image can verify field of view and low-light sensitivity, but cannot prove the
 exact filter wavelength. OV2640 automatic low-light timing preserves color and
 extends exposure by reducing frame rate; it does not create IR illumination.
@@ -197,7 +214,7 @@ be changed after applying a profile.
 | Buffer memory | PSRAM | PSRAM | PSRAM |
 | Grab mode | When empty | Latest frame | Latest frame |
 | Camera XCLK | 10 MHz | 20 MHz | 20 MHz |
-| Request PSRAM DMA | No | No | Yes, capability-gated |
+| DMA mode | Staged | Staged | Staged |
 | Primary goal | Lower clock/buffer use | General capture and stability | Delivered frame rate and low latency |
 
 JPEG quality follows the Espressif sensor convention: **lower values request
@@ -217,10 +234,30 @@ Result result = camera.begin(config);
 ```
 
 The requested format and frame size are checked against the selected sensor
-before camera startup. PSRAM DMA is enabled only where the target, installed
-Arduino-ESP32 version, and detected sensor support the verified path. See
+before camera startup. All profiles use the broadly compatible staged path;
+direct PSRAM DMA is an explicit opt-in with stricter validation. See
 [Configuration and profiles](docs/CONFIGURATION.md) for every field, enum, and
 sensor constraint.
+
+### Use OV5640 direct DMA
+
+On the verified ESP32-S3/OV5640 path, direct mode writes QSXGA JPEG data from
+the camera peripheral into PSRAM without the staged CPU copy:
+
+```cpp
+Config config;
+config.useBalanced();
+config.frameSize = FrameSize::QSXGA;
+config.useDirectDma();
+
+Result result = camera.begin(config);
+```
+
+`useDirectDma()` selects the verified clock, JPEG quality floor, two-buffer
+Latest configuration, and direct backend. Other OV5640 resolutions continue to
+use staged DMA. Direct mode is optional and is intended to reduce camera-copy
+CPU work; it is not guaranteed to increase sensor-limited FPS. See
+[Configuration and profiles](docs/CONFIGURATION.md#dma-modes).
 
 ## Common tasks
 
@@ -317,6 +354,7 @@ incomplete frames. See the [streaming guide](docs/STREAMING.md) and
 | `FullControl` | Customize a profile and apply portable sensor controls |
 | `Autofocus` | Run an OV5640 single-shot autofocus cycle and capture focused frames |
 | `Ov2640LowLight` | Apply OmniVision's documented automatic low-light frame-rate timing |
+| `Ov5640DirectDma` | Opt into validated full-resolution direct-to-PSRAM DMA on ESP32-S3 |
 | `SaveToSD` | Mount the correct storage bus and save an atomic JPEG with progress reporting |
 | `PowerModes` | Release a frame, suspend the camera, and restore capture safely |
 | `HttpStream` | Create a SoftAP and serve snapshots plus browser MJPEG |

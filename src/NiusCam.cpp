@@ -31,6 +31,8 @@ static bool validConfig(const Config &config) {
              static_cast<uint8_t>(BufferLocation::Dram) &&
          static_cast<uint8_t>(config.grabMode) <=
              static_cast<uint8_t>(GrabMode::Latest) &&
+         static_cast<uint8_t>(config.dmaMode) <=
+             static_cast<uint8_t>(DmaMode::Direct) &&
          config.jpegQuality <= 63 && config.frameBuffers > 0 &&
          config.xclkHz >= 1000000 && config.xclkHz <= 40000000;
 }
@@ -219,6 +221,10 @@ Camera::Camera()
       psramDmaEnabled_(false), powerState_(PowerState::DriverOff) {}
 Camera::~Camera() { end(); }
 
+bool Camera::directDmaRequested() const {
+  return config_.dmaMode == DmaMode::Direct || config_.psramDma;
+}
+
 Result Camera::begin(const Config &config) {
   return begin(BoardProfiles::Default(), config);
 }
@@ -276,6 +282,11 @@ Result Camera::begin(const BoardProfile &board, const Config &config) {
 Result Camera::initialize() {
   if (!board_)
     return Result(Error::InvalidState);
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 0) &&              \
+    (CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3)
+  if (!directDmaRequested())
+    esp_camera_set_psram_mode(false);
+#endif
   camera_config_t native = nativeConfig();
   Result result(Error::NativeError);
   for (uint8_t attempt = 0; attempt < 3; ++attempt) {
@@ -320,25 +331,56 @@ Result Camera::initialize() {
     end();
     return Result(Error::Unsupported);
   }
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 0)
-#if CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
-  if (config_.bufferLocation == BufferLocation::Psram && config_.psramDma &&
-      sensorCapabilities(model).psramDma) {
+  if (directDmaRequested()) {
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 0) &&              \
+    (CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3)
+    if (config_.bufferLocation != BufferLocation::Psram ||
+        !sensorCapabilities(model).psramDma ||
+        (model == SensorModel::OV5640 &&
+         (config_.pixelFormat != PixelFormat::Jpeg ||
+          config_.frameSize != FrameSize::QSXGA ||
+          config_.jpegQuality < 16 || config_.frameBuffers < 2 ||
+          config_.grabMode != GrabMode::Latest ||
+          config_.xclkHz != 20000000))) {
+      end();
+      return Result(Error::Unsupported);
+    }
     const esp_err_t dma = esp_camera_set_psram_mode(true);
     if (dma != ESP_OK) {
       end();
       return fromNative(dma);
     }
+    // Direct mode can discard the first frame while its GDMA descriptor ring
+    // synchronizes with VSYNC. Validate activation here so begin() never
+    // reports a backend that only fails later in capture().
+    camera_fb_t *probe = nullptr;
+    for (uint8_t attempt = 0; attempt < 4 && !probe; ++attempt)
+      probe = esp_camera_fb_get();
+    if (!probe) {
+      end();
+      return Result(Error::CaptureFailed, ESP_ERR_TIMEOUT);
+    }
+    esp_camera_fb_return(probe);
     psramDmaEnabled_ = true;
+#else
+    end();
+    return Result(Error::Unsupported);
+#endif
   }
-#endif
-#endif
   return Result();
 }
 
 void Camera::end() {
-  if (initialized_)
+  if (initialized_) {
     esp_camera_deinit();
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 0) &&              \
+    (CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3)
+  // The bundled driver stores this setting globally, not per camera. Its
+  // setter updates the flag even with no active camera, then reports invalid
+  // state. Reset it after teardown so the next Camera starts in staged mode.
+  esp_camera_set_psram_mode(false);
+#endif
+  }
   initialized_ = false;
   psramDmaEnabled_ = false;
   powerState_ = PowerState::DriverOff;
@@ -424,8 +466,11 @@ Diagnostics Camera::diagnostics() const {
   Diagnostics d = {};
   d.initialized = initialized_;
   d.psramAvailable = psramFound();
-  d.psramDmaRequested = config_.psramDma;
+  d.psramDmaRequested = directDmaRequested();
   d.psramDmaEnabled = psramDmaEnabled_;
+  d.dmaModeRequested = directDmaRequested() ? DmaMode::Direct
+                                            : DmaMode::Staged;
+  d.dmaModeActive = psramDmaEnabled_ ? DmaMode::Direct : DmaMode::Staged;
   d.powerState = powerState_;
   d.freeHeap = ESP.getFreeHeap();
   d.freePsram = ESP.getFreePsram();

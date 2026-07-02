@@ -48,16 +48,20 @@ or comparative benchmarks:
 
 | Board | Declared module | Reproduced result |
 | --- | --- | --- |
-| XIAO ESP32-S3 Sense | OV2640, 160-degree lens, 650 nm IR | Sensor PID `0x26`; checksum-valid 1600 x 1200 JPEG decoded; visibly wide/fisheye field of view and visible IR response |
-| AI-Thinker ESP32-CAM | OV2640, 160-degree lens, 850 nm IR/night vision | Sensor PID `0x26`; checksum-valid 1600 x 1200 JPEG decoded; visibly wide field of view and IR-sensitive color response |
-| ESP32-S3-CAM N16R8 | OV5640 AF, 50 mm flex | Sensor PID `0x5640`; autofocus firmware and 5/5 focus cycles passed; JPEG and RGB565 capture failed because VSYNC, HREF, and PCLK did not reach the expected board inputs |
+| XIAO ESP32-S3 Sense | OV2640, 160-degree lens, seller-declared 650 nm IR-cut filter | Sensor PID `0x26`; checksum-valid 1600 x 1200 JPEG decoded; visibly wide/fisheye field of view; optical cutoff not verified |
+| AI-Thinker ESP32-CAM | OV2640, 160-degree lens, seller-declared visible + 850 nm dual-pass filter | Sensor PID `0x26`; checksum-valid 1600 x 1200 JPEG decoded; visibly wide field of view and low-light color response; 850 nm passband not verified |
+| ESP32-S3-CAM N16R8 | OV5640 fixed-focus, 130-degree lens | Sensor PID `0x5640`; exact profile produced a checksum-valid, focused 2560 x 1920 scene JPEG after mechanical lens adjustment; 649,692-byte staged sample; optional direct DMA verified separately |
+| AI-Thinker ESP32-CAM | OV5640 fixed-focus, 65-degree lens | Sensor PID `0x5640`; exact profile produced a checksum-valid 2560 x 1920 JPEG; 503,128-byte sample; sharp output |
+| ESP32-S3-CAM N16R8 | `DC-5640` AF, 50 mm flex | Sensor PID `0x5640` detected over SCCB; seller pinout confirms two-lane MIPI CSI-2, which is incompatible with the ESP32 DVP port; no capture or physical-AF claim |
 
 The OV2640 screenshots verify capture and the declared wide-angle character.
-They do not spectrally prove 650 nm or 850 nm filters. The AI-Thinker module was
+They do not spectrally prove either filter. The AI-Thinker module was
 also tested in a room lit only by PC monitors using OmniVision's documented
 automatic low-light frame-rate timing. It produced usable color output; no
-grayscale effect was applied. A separate active IR illuminator was not observed,
-so 850 nm illumination power and range remain unverified.
+grayscale effect was applied. The camera module contains no active IR emitter;
+true dark-scene imaging requires a separate 850 nm illuminator. Its optical
+passband and illuminated range remain unverified without controlled IR sources
+and spectral equipment.
 
 ### AI-Thinker OV2640 dark-scene measurements
 
@@ -86,30 +90,54 @@ UXGA, with zero failures in 400 measured captures. Decoded mean luma remained
 about 21-25, confirming that high throughput alone did not provide comparable
 dark-scene exposure.
 
-### OV5640 autofocus and frame interface
+### OV5640 module interface result
 
-Five single-shot autofocus cycles completed with focused status `0x10`. Mean
-latency was 3.095 seconds, with a 2.975-3.191 second range. Image FPS and quality
-cannot be measured because no frame reaches the ESP32.
+Two fixed-focus DVP replacements identified as PID `0x5640` and produced
+checksum-valid, OpenCV-decoded 2560 x 1920 JPEGs. The focused ESP32-S3-CAM
+130-degree sample measured 649,692 bytes; the AI-Thinker 65-degree sample
+measured 503,128 bytes. Both contained recognizable scene detail. File size and
+sharpness remain scene-dependent; lens angles are module declarations rather
+than calibrated geometric measurements.
 
-The sensor was explicitly placed in DVP mode, its DVP/VFIFO clocks and output
-pads were enabled, and its data pins toggled. Commanding VSYNC, HREF, and PCLK
-pads low and high through the OV5640's documented pad-test registers did not
-change the board's corresponding GPIO inputs. This isolates the failure to the
-module/connector routing or contact path; changing the ESP32 capture HAL cannot
-reconstruct absent synchronization signals. No OV5640 screenshot is claimed.
+NiusCam 0.2.0 provides explicit direct DMA with the verified constraints:
+QSXGA JPEG, JPEG quality 16 or higher, at least two Latest-mode PSRAM buffers,
+20 MHz XCLK, ESP32-S3, and Arduino-ESP32 3.3 or newer. Activation validates a
+frame and teardown restores staged mode.
 
-The `PinDiscovery` example later made this per-line conclusive. It drives each
-OV5640 pad one at a time in SCCB-commanded GPIO mode and scans every safe
-ESP32-S3 GPIO (not only the expected inputs) for a pin that follows. On this
-module, six sensor data pads arrive exactly where the board profile expects
-them - D9 to GPIO16, D8 to GPIO17, D7 to GPIO18, D6 to GPIO12, D5 to GPIO10,
-and D4 to GPIO8 - and stream real edge activity in function mode, while five
-pads never reach any ESP32 GPIO at all: VSYNC, HREF, PCLK, D3, and D2. A
-shifted or alternative pin mapping is therefore ruled out; a contiguous
-contact group in the module or connector path is electrically open. Parallel
-DVP capture cannot work without PCLK, VSYNC, and HREF, so capture on this
-specific module is a hardware fault, not a configuration or driver issue.
+With those constraints, 20 consecutive direct-DMA QSXGA frames succeeded with
+no capture failure; the transmitted sample passed FNV-1a validation, decoded
+at 2560 x 1920, and contained a recognizable scene. A staged-DMA QSXGA run
+immediately after direct-mode teardown also completed 20 of 20 captures and
+decoded successfully, verifying lifecycle isolation. Direct mode removes the
+staged CPU copy but is not claimed to increase delivered FPS. Other OV5640
+resolutions use the staged path.
+
+The ESP32-S3 module's internal QSXGA color-bar pattern was also captured and
+decoded. Its vertical bars have sharp boundaries and the expected white,
+yellow, cyan, green, magenta, red, blue, and black ordering. This verifies the
+digital test-pattern, DVP, channel-order, and JPEG-transport path. It does not
+validate the sensor's natural pixel-array output or optics.
+
+### Incompatible DC-5640 autofocus module
+
+The installed module identifies as OV5640 over SCCB and accepts the AF firmware
+and commands, returning status `0x10`. The seller drawing for the flex marked
+`DC-5640`, however, assigns pins 12/14 to `MDP1/MDN1`, pins 16/18 to
+`MCP/MCN`, and pins 20/22 to `MDP0/MDN0`; pins needed for the parallel DVP bus
+are absent. This is a two-lane MIPI CSI-2 module connected to a DVP-only ESP32
+camera port.
+
+That physical interface mismatch explains why identity reads work while JPEG
+and RGB565 capture do not. Reprogramming OV5640 output-mode registers cannot
+create parallel signals on flex contacts that are physically routed as MIPI
+differential lanes. The seller pinout also shows a dedicated AF supply contact,
+while the published OV2640 baseboard schematic leaves the corresponding extra
+contacts unpowered.
+
+No image, FPS, image-quality result, or physical lens movement is claimed for
+the `DC-5640`. AF status verifies the sensor's command state only. A future
+hardware verification requires an explicitly DVP-wired OV5640 AF module whose
+voltage rails and actuator supply match the baseboard or a suitable adapter.
 
 ## Driver overhead and throughput
 
@@ -135,4 +163,4 @@ A separate static-scene comparison used identical VGA JPEG settings, 80 warm-up 
 
 ## Power claims
 
-No current or wattage claim is made. Eco uses a 10 MHz XCLK, one WhenEmpty buffer, and no PSRAM DMA request. Balanced uses a 20 MHz XCLK and two Latest buffers. Turbo uses a 20 MHz XCLK, three Latest buffers, and capability-gated PSRAM DMA. The library also verifies camera driver deinitialization, hardware PWDN where wired, explicit application-controlled Wi-Fi sleep policy, and successful camera restoration. No reset, sustained heap decline, or thermal fault appeared in the one-hour runs. Measure complete-device current externally for a specific design.
+No current or wattage claim is made. Eco uses a 10 MHz XCLK and one WhenEmpty buffer. Balanced uses a 20 MHz XCLK and two Latest buffers. Turbo uses a 20 MHz XCLK and three Latest buffers. All three standard profiles use staged DMA; optional direct mode is selected explicitly. The library also verifies camera driver deinitialization, hardware PWDN where wired, explicit application-controlled Wi-Fi sleep policy, and successful camera restoration. No reset, sustained heap decline, or thermal fault appeared in the one-hour runs. Measure complete-device current externally for a specific design.
