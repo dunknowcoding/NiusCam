@@ -3,4 +3,7 @@ Copyright 2026 dunknowcoding
 
 This product is designed to use the esp32-camera component distributed with
 Arduino-ESP32. esp32-camera is licensed under the Apache License, Version 2.0,
-and is not copied into this repository.
+and is not copied into this repository except for the OV5640 autofocus firmware
+payload in src/detail/NiusCamOv5640AfFirmware.h. That payload is derived from
+Espressif's esp32-camera project and remains licensed under the Apache License,
+Version 2.0.

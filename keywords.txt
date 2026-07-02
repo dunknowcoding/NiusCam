@@ -2,6 +2,10 @@ NiusCam	KEYWORD1
 Camera	KEYWORD1
 Frame	KEYWORD1
 SensorControls	KEYWORD1
+Autofocus	KEYWORD1
+AutofocusMode	KEYWORD1
+AutofocusStatus	KEYWORD1
+Ov2640Controls	KEYWORD1
 Config	KEYWORD1
 Result	KEYWORD1
 SensorCapabilities	KEYWORD1
@@ -17,6 +21,10 @@ reconfigure	KEYWORD2
 recover	KEYWORD2
 suspend	KEYWORD2
 resume	KEYWORD2
+trigger	KEYWORD2
+automaticFrameRate60Hz	KEYWORD2
+automaticFrameRate50Hz	KEYWORD2
+restoreTiming	KEYWORD2
 dspAutomaticExposure	KEYWORD2
 saveJpeg	KEYWORD2
 saveNextJpeg	KEYWORD2

@@ -3,7 +3,7 @@
 **A production-minded Arduino camera library for ESP32 camera modules.**
 
 ![Arduino-ESP32 3.x](https://img.shields.io/badge/Arduino--ESP32-3.x-00979D?logo=arduino&logoColor=white)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-4C8BF5)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-4C8BF5)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Hardware verified](https://img.shields.io/badge/hardware-3%20boards%20verified-2EA44F)
 
@@ -27,6 +27,8 @@ application or a second camera-driver package.
   test patterns, frame format, resolution, clocks, buffers, and PSRAM DMA
 - Sensor detection, capability checks, profile mismatch protection, diagnostics,
   controlled reconfiguration, and recovery
+- Optional OV5640 single-shot and continuous autofocus control
+- Optional OV2640 datasheet-based automatic low-light frame-rate control
 - Optional atomic JPEG storage with progress, throughput, and ETA reporting
 - Optional HTTP snapshots and MJPEG browser streaming
 - Optional versioned UDP framing with sequence metadata and CRC32
@@ -36,9 +38,11 @@ application or a second camera-driver package.
 
 | Camera module / board | Camera sensor | Maximum native sensor size | microSD interface | Status |
 | --- | --- | ---: | --- | --- |
-| ESP32-S3-CAM N16R8 | OV2640 | 1600 x 1200 | SD_MMC, 1-bit | Camera and storage verified |
-| AI-Thinker ESP32-CAM | OV2640 | 1600 x 1200 | SD_MMC, 1-bit | Camera and storage verified |
-| Seeed Studio XIAO ESP32-S3 Sense | OV3660 | 2048 x 1536 | SPI | Camera and storage verified |
+| ESP32-S3-CAM N16R8 | OV2640, standard 66-degree lens | 1600 x 1200 | SD_MMC, 1-bit | Camera and storage verified |
+| ESP32-S3-CAM N16R8 | OV5640 AF, 50 mm flex | 2592 x 1944 | SD_MMC, 1-bit | Identity, configuration, and autofocus verified; frame bus not verified on the installed module |
+| AI-Thinker ESP32-CAM | OV2640, 160-degree lens, 850 nm IR/night-vision assembly | 1600 x 1200 | SD_MMC, 1-bit | Capture and wide-angle output verified |
+| Seeed Studio XIAO ESP32-S3 Sense | OV3660, standard 66-degree lens | 2048 x 1536 | SPI | Camera and storage verified |
+| Seeed Studio XIAO ESP32-S3 Sense | OV2640, 160-degree lens, 650 nm IR | 1600 x 1200 | SPI | Capture and wide-angle output verified |
 
 ### Sensor support
 
@@ -46,12 +50,17 @@ application or a second camera-driver package.
 | --- | --- | --- |
 | OV2640 | Hardware verified | JPEG, grayscale, RGB565, YUV422, and RGB888 capability paths; sharpness and denoise are not exposed by the bundled sensor driver |
 | OV3660 | Hardware verified | JPEG and grayscale through 2048 x 1536; capability-gated RGB modes; sharpness and denoise available |
-| OV5640 | Configuration-ready, unverified | Recognized by the capability layer through 2592 x 1944; requires compatible custom wiring and hardware validation |
+| OV5640 | Driver and autofocus implemented; module-dependent frame path | Recognized through 2592 x 1944. The installed ESP32-S3 module completed sensor setup and autofocus, but did not output frame timing on its parallel bus |
 
 Different view angles, focal lengths, fixed-focus lenses, IR-cut filters, and
 night-vision assemblies normally do not require a different software driver if
 the sensor model and electrical pinout are unchanged. A module with different
 wiring needs a custom `BoardProfile`.
+
+Lens angle and IR wavelength are descriptive module metadata. A decoded RGB
+image can verify field of view and low-light sensitivity, but cannot prove the
+exact filter wavelength. OV2640 automatic low-light timing preserves color and
+extends exposure by reducing frame rate; it does not create IR illumination.
 
 > [!NOTE]
 > NiusCam supports Arduino-ESP32 3.x. All examples were compiled with 3.0.7 and
@@ -232,6 +241,25 @@ All controls return `Result`; production code should check the result when a
 control is required. Sensor-specific features remain available through
 `sensor.native()`.
 
+### Focus an OV5640 autofocus module
+
+```cpp
+#include <NiusCamAutofocus.h>
+
+Autofocus autofocus;
+Result result = autofocus.begin(camera, AutofocusMode::SingleShot);
+if (result)
+  result = autofocus.trigger();
+
+AutofocusStatus focusInfo;
+if (result)
+  result = autofocus.wait(focusInfo);
+```
+
+Autofocus is optional and linked only when its header is included. See the
+[autofocus guide](docs/AUTOFOCUS.md) for modes, status values, and electrical
+requirements.
+
 ### Save an atomic JPEG to microSD
 
 ```cpp
@@ -287,6 +315,8 @@ incomplete frames. See the [streaming guide](docs/STREAMING.md) and
 | --- | --- |
 | `BasicCapture` | Initialize, identify the sensor, inspect memory, and capture JPEG frames |
 | `FullControl` | Customize a profile and apply portable sensor controls |
+| `Autofocus` | Run an OV5640 single-shot autofocus cycle and capture focused frames |
+| `Ov2640LowLight` | Apply OmniVision's documented automatic low-light frame-rate timing |
 | `SaveToSD` | Mount the correct storage bus and save an atomic JPEG with progress reporting |
 | `PowerModes` | Release a frame, suspend the camera, and restore capture safely |
 | `HttpStream` | Create a SoftAP and serve snapshots plus browser MJPEG |
@@ -302,6 +332,10 @@ incomplete frames. See the [streaming guide](docs/STREAMING.md) and
   custom modules, and compatibility boundaries
 - [Configuration and profiles](docs/CONFIGURATION.md) — every configuration
   field, profile defaults, formats, frame sizes, memory, and tuning guidance
+- [OV5640 autofocus](docs/AUTOFOCUS.md) — initialization, single-shot and
+  continuous modes, status, and module compatibility
+- [OV2640 low-light timing](docs/OV2640_LOW_LIGHT.md) — documented 50/60 Hz
+  automatic frame-rate controls and measured dark-scene behavior
 - [API reference](docs/API.md) — lifecycle, frames, controls, diagnostics,
   storage, HTTP, UDP, errors, and native access
 - [Storage guide](docs/STORAGE.md) — card preparation, progress reporting,
@@ -325,6 +359,8 @@ consistent public API and optional application-facing services around it.
 Only include the modules a sketch uses:
 
 - `<NiusCam.h>` — camera core and controls
+- `<NiusCamAutofocus.h>` — optional OV5640 autofocus controller
+- `<NiusCamOv2640.h>` — optional OV2640 low-light timing controls
 - `<NiusCamStorage.h>` — microSD operations
 - `<NiusCamHttp.h>` — HTTP snapshots and MJPEG
 - `<NiusCamUdp.h>` — UDP frame sender

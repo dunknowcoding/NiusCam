@@ -88,6 +88,28 @@ capability table. Start with Balanced JPEG/VGA, inspect
 - On compatible OV2640/ESP32-S3 paths, inspect whether PSRAM DMA was actually
   enabled rather than only requested.
 
+### OV5640 is detected or focuses, but every capture fails
+
+Sensor identity and autofocus commands travel over SCCB; image pixels travel
+over the separate parallel DVP bus. Successful PID reads or focused status do
+not prove that VSYNC, HREF, PCLK, and D0-D7 are electrically compatible.
+
+- Confirm the replacement module has an ESP32-compatible DVP output, not MIPI.
+- Compare its connector pinout, contact orientation, I/O voltage, and power
+  rails with the original module rather than relying on connector size alone.
+- Confirm the autofocus actuator supply is present when the module requires a
+  separate AF rail.
+- Test a small RGB565 frame as well as JPEG. Failure in both paths points away
+  from JPEG configuration and toward clock, power, connector, or DVP wiring.
+- Do not process a supposed frame when VSYNC, HREF, and PCLK remain static;
+  resolve the electrical interface first.
+- Run the `PinDiscovery` example (OV5640) for a per-line verdict. It commands
+  each sensor pad into GPIO mode over SCCB, drives it, and scans every safe
+  ESP32-S3 GPIO for a pin that follows - so it distinguishes a *remappable*
+  alternative pinout (signals found on unexpected GPIOs) from a *hardware*
+  contact fault (a pad that reaches no GPIO at all). Lines that never arrive
+  cannot be recovered by any capture configuration.
+
 ### Image is mirrored, upside down, dark, or incorrectly colored
 
 - Use `horizontalMirror()` and `verticalFlip()` for module orientation.
@@ -97,6 +119,9 @@ capability table. Start with Balanced JPEG/VGA, inspect
 - Test `whiteBalanceMode()` under fixed lighting.
 - Use the sensor test pattern to distinguish capture corruption from optics or
   scene lighting.
+- For OV2640 low-light use, apply the documented 50/60 Hz automatic frame-rate
+  control after selecting the final resolution. This trades FPS for exposure
+  and does not power an IR emitter; see [OV2640 low-light timing](OV2640_LOW_LIGHT.md).
 
 ## Memory and stability
 

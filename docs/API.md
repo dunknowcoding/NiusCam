@@ -15,6 +15,8 @@ Result result = camera.begin(config);
 | Header | Public functionality |
 | --- | --- |
 | `<NiusCam.h>` | Camera, frame ownership, board/config types, sensor controls, diagnostics, errors |
+| `<NiusCamAutofocus.h>` | Optional OV5640 autofocus controller, mode, and status |
+| `<NiusCamOv2640.h>` | Optional OV2640 automatic low-light frame-rate controls |
 | `<NiusCamStorage.h>` | microSD mounting, information, atomic JPEG saving, sequential files, bounded recording |
 | `<NiusCamHttp.h>` | HTTP index, snapshot, and MJPEG server |
 | `<NiusCamUdp.h>` | Chunked JPEG UDP sender and protocol types |
@@ -172,8 +174,55 @@ Result result = camera.begin(board);
 ```
 
 `BoardProfile` contains a name, `CameraPins`, `StoragePins`, expected
-`SensorModel`, and verification metadata. See [Supported hardware](HARDWARE.md)
-before creating a custom profile.
+`SensorModel`, verification metadata, and an optional `CameraModuleInfo`
+pointer. Module metadata describes declared lens angle, IR wavelength, flex
+cable length, autofocus, and night-vision properties. See
+[Supported hardware](HARDWARE.md) before creating a custom profile.
+
+Generic built-in profiles auto-detect OV2640, OV3660, or OV5640 on the selected
+board wiring. Exact module methods are available when sensor mismatch rejection
+and optical metadata are required:
+
+- `Esp32S3CamOv2640Standard()`
+- `Esp32S3CamOv5640Autofocus50mm()`
+- `AiThinkerEsp32CamOv2640Wide850nm()`
+- `XiaoEsp32S3SenseOv3660Standard()`
+- `XiaoEsp32S3SenseOv2640Wide650nm()`
+
+## OV5640 autofocus
+
+`Autofocus` is an optional object bound to an initialized OV5640 camera:
+
+```cpp
+Autofocus autofocus;
+Result result = autofocus.begin(camera, AutofocusMode::SingleShot);
+if (result)
+  result = autofocus.trigger();
+
+AutofocusStatus focusInfo;
+if (result)
+  result = autofocus.wait(focusInfo, 5000);
+```
+
+It supports `SingleShot` and `Continuous` modes. `status()` reports initialized,
+focused, busy, and the sensor-native status byte. `end()` stops the controller;
+`available()` reports readiness. See [OV5640 autofocus](AUTOFOCUS.md).
+
+## OV2640 sensor timing
+
+`Ov2640Controls` applies the sensor manufacturer's 24 MHz automatic frame-rate
+sequences without changing the image to grayscale:
+
+```cpp
+Ov2640Controls ov2640;
+Result result = ov2640.begin(camera);
+if (result)
+  result = ov2640.automaticFrameRate60Hz();
+```
+
+`automaticFrameRate50Hz()` selects the documented 50 Hz sequence and
+`restoreTiming()` restores the values captured by `begin()`. See
+[OV2640 low-light timing](OV2640_LOW_LIGHT.md).
 
 ## Sensor capabilities
 

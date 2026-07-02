@@ -22,6 +22,8 @@ you are doing.
 | Install and capture the first image | [Getting started](GETTING_STARTED.md) | `BasicCapture` |
 | Select a board or adapt another module | [Supported hardware](HARDWARE.md) | `BasicCapture` |
 | Tune image output and sensor behavior | [Configuration and profiles](CONFIGURATION.md) | `FullControl` |
+| Focus an OV5640 AF module | [OV5640 autofocus](AUTOFOCUS.md) | `Autofocus` |
+| Configure OV2640 low-light timing | [OV2640 low-light timing](OV2640_LOW_LIGHT.md) | `Ov2640LowLight` |
 | Integrate lifecycle and controls | [API reference](API.md) | `BasicCapture`, `FullControl`, `PowerModes` |
 | Save JPEGs and report progress | [Storage](STORAGE.md) | `SaveToSD` |
 | Serve a browser viewer | [Streaming](STREAMING.md) | `HttpStream` |
@@ -47,6 +49,16 @@ electrical compatibility boundaries.
 Exact Eco/Balanced/Turbo defaults, every `Config` field, formats, frame-size
 names and dimensions, JPEG tuning, buffer ownership, live sensor controls,
 PSRAM DMA diagnostics, and native access.
+
+### [OV5640 autofocus](AUTOFOCUS.md)
+
+Single-shot and continuous autofocus, status handling, firmware behavior,
+module electrical requirements, and the verified compatibility boundary.
+
+### [OV2640 low-light timing](OV2640_LOW_LIGHT.md)
+
+OmniVision's automatic 50/60 Hz frame-rate sequences, object-style API,
+24 MHz requirement, restoration, and reproduced dark-scene measurements.
 
 ### [API reference](API.md)
 

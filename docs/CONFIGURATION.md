@@ -144,6 +144,20 @@ A practical tuning order is:
 5. Move to Turbo only if delivered frame freshness or throughput requires it.
 6. Measure again with the real lighting, lens, Wi-Fi, and storage card.
 
+## Sensor and optical-module notes
+
+- OV2640 modules with different lens angles or IR filters use the same sensor
+  controls. Lens angle and wavelength are metadata, not `Config` fields. For
+  the manufacturer's 24 MHz automatic low-light timing, see
+  [OV2640 low-light timing](OV2640_LOW_LIGHT.md).
+- OV5640 supports the larger `QSXGA` capability range and optional autofocus.
+  Include `<NiusCamAutofocus.h>` only when an AF lens is installed.
+- A replacement module must preserve the board's DVP pinout, voltage rails,
+  clocking, and connector orientation. Detecting the sensor over SCCB does not
+  prove that its parallel frame bus is compatible.
+- IR illumination and mechanical IR-cut filters are application-controlled
+  unless the module exposes them through a separately configured GPIO path.
+
 ## Buffer behavior and frame ownership
 
 Every captured `Frame` holds a driver buffer until it is released or leaves

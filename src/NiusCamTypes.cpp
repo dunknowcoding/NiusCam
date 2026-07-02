@@ -34,26 +34,92 @@ const char *Result::message() const {
   return "unknown error";
 }
 
-static const BoardProfile kS3Cam = {
+static const CameraPins kS3CameraPins = {
+    -1, -1, 15, 4, 5, 16, 17, 18, 12, 10, 8, 9, 11, 6, 7, 13};
+static const StoragePins kS3StoragePins = {
+    StorageBus::SdMmc1Bit, 39, 38, 40, -1};
+static const CameraPins kAiThinkerCameraPins = {
+    32, -1, 0, 26, 27, 35, 34, 39, 36, 21, 19, 18, 5, 25, 23, 22};
+static const StoragePins kAiThinkerStoragePins = {
+    StorageBus::SdMmc1Bit, 14, 15, 2, -1};
+static const CameraPins kXiaoCameraPins = {
+    -1, -1, 10, 40, 39, 48, 11, 12, 14, 16, 18, 17, 15, 38, 47, 13};
+static const StoragePins kXiaoStoragePins = {StorageBus::Spi, 7, 9, 8, 21};
+
+static const CameraModuleInfo kOv2640Standard66 = {
+    "OV2640 standard 66-degree", 66, 0, 0, false, false};
+static const CameraModuleInfo kOv3660Standard66 = {
+    "OV3660 standard 66-degree", 66, 0, 0, false, false};
+static const CameraModuleInfo kOv5640Autofocus50mm = {
+    "OV5640 autofocus, 50 mm flex cable", 0, 0, 50, true, false};
+static const CameraModuleInfo kOv2640Wide650nm = {
+    "OV2640 160-degree, 650 nm IR", 160, 650, 0, false, false};
+static const CameraModuleInfo kOv2640Wide850nmNight = {
+    "OV2640 160-degree, 850 nm IR night vision", 160, 850, 0, false, true};
+
+static const BoardProfile kS3CamAuto = {
     "ESP32-S3-CAM N16R8",
-    {-1, -1, 15, 4, 5, 16, 17, 18, 12, 10, 8, 9, 11, 6, 7, 13},
-    {StorageBus::SdMmc1Bit, 39, 38, 40, -1},
-    SensorModel::OV2640,
-    true};
+    kS3CameraPins,
+    kS3StoragePins,
+    SensorModel::Unknown,
+    true,
+    nullptr};
 
-static const BoardProfile kAiThinker = {
+static const BoardProfile kS3CamOv2640Standard = {
+    "ESP32-S3-CAM N16R8 with standard OV2640",
+    kS3CameraPins,
+    kS3StoragePins,
+    SensorModel::OV2640,
+    true,
+    &kOv2640Standard66};
+
+static const BoardProfile kS3CamOv5640Autofocus = {
+    "ESP32-S3-CAM N16R8 with OV5640 autofocus",
+    kS3CameraPins,
+    kS3StoragePins,
+    SensorModel::OV5640,
+    false,
+    &kOv5640Autofocus50mm};
+
+static const BoardProfile kAiThinkerAuto = {
     "AI-Thinker ESP32-CAM",
-    {32, -1, 0, 26, 27, 35, 34, 39, 36, 21, 19, 18, 5, 25, 23, 22},
-    {StorageBus::SdMmc1Bit, 14, 15, 2, -1},
-    SensorModel::OV2640,
-    true};
+    kAiThinkerCameraPins,
+    kAiThinkerStoragePins,
+    SensorModel::Unknown,
+    true,
+    nullptr};
 
-static const BoardProfile kXiao = {
+static const BoardProfile kAiThinkerOv2640Wide850nm = {
+    "AI-Thinker ESP32-CAM with wide-angle OV2640 night vision",
+    kAiThinkerCameraPins,
+    kAiThinkerStoragePins,
+    SensorModel::OV2640,
+    true,
+    &kOv2640Wide850nmNight};
+
+static const BoardProfile kXiaoAuto = {
     "Seeed Studio XIAO ESP32-S3 Sense",
-    {-1, -1, 10, 40, 39, 48, 11, 12, 14, 16, 18, 17, 15, 38, 47, 13},
-    {StorageBus::Spi, 7, 9, 8, 21},
+    kXiaoCameraPins,
+    kXiaoStoragePins,
+    SensorModel::Unknown,
+    true,
+    nullptr};
+
+static const BoardProfile kXiaoOv3660Standard = {
+    "Seeed Studio XIAO ESP32-S3 Sense with standard OV3660",
+    kXiaoCameraPins,
+    kXiaoStoragePins,
     SensorModel::OV3660,
-    true};
+    true,
+    &kOv3660Standard66};
+
+static const BoardProfile kXiaoOv2640Wide650nm = {
+    "Seeed Studio XIAO ESP32-S3 Sense with wide-angle OV2640",
+    kXiaoCameraPins,
+    kXiaoStoragePins,
+    SensorModel::OV2640,
+    true,
+    &kOv2640Wide650nm};
 
 static const SensorCapabilities kUnknownCapabilities = {SensorModel::Unknown,
                                                         0,
@@ -104,16 +170,33 @@ static const SensorCapabilities kOv5640Capabilities = {SensorModel::OV5640,
                                                        true,
                                                        true};
 
-const BoardProfile &BoardProfiles::Esp32S3CamN16R8() { return kS3Cam; }
-const BoardProfile &BoardProfiles::AiThinkerEsp32Cam() { return kAiThinker; }
-const BoardProfile &BoardProfiles::XiaoEsp32S3Sense() { return kXiao; }
+const BoardProfile &BoardProfiles::Esp32S3CamN16R8() { return kS3CamAuto; }
+const BoardProfile &BoardProfiles::AiThinkerEsp32Cam() {
+  return kAiThinkerAuto;
+}
+const BoardProfile &BoardProfiles::XiaoEsp32S3Sense() { return kXiaoAuto; }
+const BoardProfile &BoardProfiles::Esp32S3CamOv2640Standard() {
+  return kS3CamOv2640Standard;
+}
+const BoardProfile &BoardProfiles::Esp32S3CamOv5640Autofocus50mm() {
+  return kS3CamOv5640Autofocus;
+}
+const BoardProfile &BoardProfiles::AiThinkerEsp32CamOv2640Wide850nm() {
+  return kAiThinkerOv2640Wide850nm;
+}
+const BoardProfile &BoardProfiles::XiaoEsp32S3SenseOv3660Standard() {
+  return kXiaoOv3660Standard;
+}
+const BoardProfile &BoardProfiles::XiaoEsp32S3SenseOv2640Wide650nm() {
+  return kXiaoOv2640Wide650nm;
+}
 const BoardProfile &BoardProfiles::Default() {
 #if defined(ARDUINO_XIAO_ESP32S3)
-  return kXiao;
+  return kXiaoAuto;
 #elif defined(CONFIG_IDF_TARGET_ESP32)
-  return kAiThinker;
+  return kAiThinkerAuto;
 #else
-  return kS3Cam;
+  return kS3CamAuto;
 #endif
 }
 

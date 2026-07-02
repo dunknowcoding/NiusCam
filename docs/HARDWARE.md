@@ -8,9 +8,11 @@ which resolutions, formats, controls, and DMA paths are allowed.
 
 | Module | Arduino board selection | Sensor | Camera resolution | Storage | Verification |
 | --- | --- | --- | ---: | --- | --- |
-| ESP32-S3-CAM N16R8 | ESP32S3 Dev Module | OV2640 | Up to 1600 x 1200 | SD_MMC 1-bit | Camera, controls, storage, recovery, and endurance |
-| AI-Thinker ESP32-CAM | AI Thinker ESP32-CAM | OV2640 | Up to 1600 x 1200 | SD_MMC 1-bit | Camera, controls, storage, recovery, and endurance |
-| Seeed Studio XIAO ESP32-S3 Sense | XIAO_ESP32S3 | OV3660 | Up to 2048 x 1536 | SPI microSD | Camera, controls, storage, recovery, and endurance |
+| ESP32-S3-CAM N16R8 | ESP32S3 Dev Module | OV2640, 66-degree | Up to 1600 x 1200 | SD_MMC 1-bit | Camera, controls, storage, recovery, and endurance |
+| ESP32-S3-CAM N16R8 | ESP32S3 Dev Module | OV5640 AF, 50 mm flex | Up to 2592 x 1944 | SD_MMC 1-bit | Identity, configuration, and autofocus verified; installed module frame bus did not operate |
+| AI-Thinker ESP32-CAM | AI Thinker ESP32-CAM | OV2640, 160-degree, 850 nm IR/night vision | Up to 1600 x 1200 | SD_MMC 1-bit | Capture, decode, and wide field of view verified |
+| Seeed Studio XIAO ESP32-S3 Sense | XIAO_ESP32S3 | OV3660, 66-degree | Up to 2048 x 1536 | SPI microSD | Camera, controls, storage, recovery, and endurance |
+| Seeed Studio XIAO ESP32-S3 Sense | XIAO_ESP32S3 | OV2640, 160-degree, 650 nm IR | Up to 1600 x 1200 | SPI microSD | Capture, decode, and wide field of view verified |
 
 The exact reproduced measurements are in [Verified results](VERIFIED.md).
 
@@ -39,20 +41,22 @@ The exact reproduced measurements are in [Verified results](VERIFIED.md).
 
 ### OV5640
 
-- Sensor identity and capability metadata are implemented
+- Sensor identity, capability metadata, and autofocus are implemented
 - Native maximum represented by the library: 2592 x 1944
 - JPEG, grayscale, and RGB-family capability paths are represented
-- Physical hardware has not been verified for this release
-- A compatible data bus, clock, SCCB wiring, power rails, and custom board
-  profile are still required
+- The installed module was detected as PID `0x5640` and completed a single-shot
+  autofocus operation with focused status `0x10`
+- The same module produced no VSYNC, HREF, or PCLK transitions in JPEG or
+  RGB565 tests, so captured-image operation is not verified
 
-OV5640 support should therefore be treated as configuration-ready, not as a
-claim that an arbitrary OV5640 module is electrically interchangeable with an
-OV2640 or OV3660 board.
+OV5640 driver and autofocus support do not imply that an arbitrary replacement
+module is electrically interchangeable. SCCB register access can work even
+when the module's DVP frame bus, actuator supply, pinout, or connector is
+incompatible. See [OV5640 autofocus](AUTOFOCUS.md).
 
 ## Lens and imaging-module variants
 
-The following changes normally keep the same NiusCam sensor support:
+The following changes normally keep the same sensor driver:
 
 - Wider or narrower field-of-view lens
 - Different focal length
@@ -63,8 +67,18 @@ The following changes normally keep the same NiusCam sensor support:
 They affect optics and image tuning, not the digital camera protocol. A module
 still needs the same sensor, voltage requirements, pin mapping, clocking, and
 connector orientation. Autofocus actuators, motorized filters, flash LEDs, and
-extra illumination controls may require application-specific GPIO or native
-sensor access.
+extra illumination controls may require additional power or GPIO. NiusCam
+supports the OV5640 internal autofocus command path; it does not automatically
+control a module's IR LEDs or mechanical IR-cut filter.
+
+`CameraModuleInfo` records a module's declared lens angle, IR wavelength, flex
+cable length, autofocus, and night-vision properties. These are descriptive
+metadata, not sensor settings. A screenshot can demonstrate a wide field of
+view and visible IR response, but it cannot prove that an optical filter is
+exactly 650 nm or 850 nm. NiusCam exposes the OV2640 manufacturer's documented
+automatic low-light frame-rate timing without forcing grayscale; see
+[OV2640 low-light timing](OV2640_LOW_LIGHT.md). Active IR illumination still
+requires a powered emitter or module-specific control circuit.
 
 ## Automatic board selection
 
@@ -86,6 +100,17 @@ The default mapping is compile-time based:
 This mapping cannot inspect a board name electrically. If a project uses a
 generic target with different wiring, pass a specific built-in profile or a
 custom profile.
+
+Generic board methods auto-detect the supported sensor. Exact methods enforce
+both the board wiring and expected sensor while exposing optical metadata:
+
+| Method | Module description |
+| --- | --- |
+| `Esp32S3CamOv2640Standard()` | OV2640, 66-degree lens |
+| `Esp32S3CamOv5640Autofocus50mm()` | OV5640 AF, 50 mm flex |
+| `AiThinkerEsp32CamOv2640Wide850nm()` | OV2640, 160-degree lens, 850 nm IR/night vision |
+| `XiaoEsp32S3SenseOv3660Standard()` | OV3660, 66-degree lens |
+| `XiaoEsp32S3SenseOv2640Wide650nm()` | OV2640, 160-degree lens, 650 nm IR |
 
 ## Explicit built-in profile
 

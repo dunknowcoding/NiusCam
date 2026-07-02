@@ -204,6 +204,7 @@ Result SensorControls::specialEffect(SpecialEffect v) {
   return invoke(sensor_ ? sensor_->set_special_effect : nullptr,
                 static_cast<int>(v));
 }
+
 Result SensorControls::reset() {
   if (!sensor_)
     return Result(Error::InvalidState);
@@ -313,6 +314,11 @@ Result Camera::initialize() {
       model != board_->expectedSensor) {
     end();
     return Result(Error::SensorMismatch);
+  }
+  if (!supports(sensorCapabilities(model), config_.pixelFormat,
+                config_.frameSize)) {
+    end();
+    return Result(Error::Unsupported);
   }
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 3, 0)
 #if CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3

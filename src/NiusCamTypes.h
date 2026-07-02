@@ -111,12 +111,22 @@ struct StoragePins {
   int8_t clk, cmdOrMosi, data0OrMiso, cs;
 };
 
+struct CameraModuleInfo {
+  const char *name;
+  uint16_t lensAngleDegrees;
+  uint16_t infraredWavelengthNm;
+  uint16_t flexCableLengthMm;
+  bool autofocus;
+  bool nightVision;
+};
+
 struct BoardProfile {
   const char *name;
   CameraPins camera;
   StoragePins storage;
   SensorModel expectedSensor;
   bool verifiedCandidate;
+  const CameraModuleInfo *module;
 };
 
 class BoardProfiles {
@@ -125,6 +135,11 @@ public:
   static const BoardProfile &Esp32S3CamN16R8();
   static const BoardProfile &AiThinkerEsp32Cam();
   static const BoardProfile &XiaoEsp32S3Sense();
+  static const BoardProfile &Esp32S3CamOv2640Standard();
+  static const BoardProfile &Esp32S3CamOv5640Autofocus50mm();
+  static const BoardProfile &AiThinkerEsp32CamOv2640Wide850nm();
+  static const BoardProfile &XiaoEsp32S3SenseOv3660Standard();
+  static const BoardProfile &XiaoEsp32S3SenseOv2640Wide650nm();
 };
 
 struct Config {
