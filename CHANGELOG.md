@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+Add an ID-checked XIAO ESP32-S3 Sense OV5640 profile and improve DVP diagnostics. Preserve the previous JPEG on staged replacement failure.
+
 ## 0.2.0
 
 - Add verified OV5640 fixed-focus module profiles for ESP32-S3-CAM and

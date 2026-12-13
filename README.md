@@ -3,7 +3,7 @@
 **A production-minded Arduino camera library for ESP32 camera modules.**
 
 ![Arduino-ESP32 3.x](https://img.shields.io/badge/Arduino--ESP32-3.x-00979D?logo=arduino&logoColor=white)
-![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-4C8BF5)
+![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-4C8BF5)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Hardware verified](https://img.shields.io/badge/hardware-3%20boards%20verified-2EA44F)
 
