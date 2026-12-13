@@ -152,6 +152,7 @@ public:
   static const BoardProfile &Esp32S3CamOv5640Autofocus50mm();
   static const BoardProfile &AiThinkerEsp32CamOv2640Wide850nm();
   static const BoardProfile &AiThinkerEsp32CamOv5640Fixed65();
+  static const BoardProfile &XiaoEsp32S3SenseOv5640();
   static const BoardProfile &XiaoEsp32S3SenseOv3660Standard();
   static const BoardProfile &XiaoEsp32S3SenseOv2640Wide650nm();
 };

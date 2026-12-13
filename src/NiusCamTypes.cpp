@@ -132,6 +132,16 @@ static const BoardProfile kXiaoAuto = {
     true,
     nullptr};
 
+// Seeed ships both OV3660 and OV5640 Sense modules. No lens or AF
+// assumptions for the newer module. Validate the sensor ID on the board.
+static const BoardProfile kXiaoOv5640 = {
+    "Seeed Studio XIAO ESP32-S3 Sense with OV5640",
+    kXiaoCameraPins,
+    kXiaoStoragePins,
+    SensorModel::OV5640,
+    false,
+    nullptr};
+
 static const BoardProfile kXiaoOv3660Standard = {
     "Seeed Studio XIAO ESP32-S3 Sense with standard OV3660",
     kXiaoCameraPins,
@@ -216,6 +226,9 @@ const BoardProfile &BoardProfiles::AiThinkerEsp32CamOv2640Wide850nm() {
 }
 const BoardProfile &BoardProfiles::AiThinkerEsp32CamOv5640Fixed65() {
   return kAiThinkerOv5640Fixed65;
+}
+const BoardProfile &BoardProfiles::XiaoEsp32S3SenseOv5640() {
+  return kXiaoOv5640;
 }
 const BoardProfile &BoardProfiles::XiaoEsp32S3SenseOv3660Standard() {
   return kXiaoOv3660Standard;

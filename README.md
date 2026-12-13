@@ -414,7 +414,10 @@ Espressif's Apache-2.0 `esp32-camera` component supplied by Arduino-ESP32. See
 ### XIAO ESP32-S3 Sense revision check
 
 The [Seeed product notes](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
-describe the change from OV2640 to OV3660. Select the Sense auto profile for
+report that OV3660 and OV5640 modules may both ship during the transition
+from OV2640 through OV3660 to OV5640. Use the XiaoSenseOv5640 example
+for a strict ID check on the newer module. Its profile is compile-tested
+only. Lens angle and autofocus are unspecified. Select the Sense auto profile for
 an unknown sensor and check the probed ID before selecting a fixed profile.
 For the Sense expansion board the existing mapping is XCLK 10, SIOD 40, SIOC 39,
 D0..D7 15/17/18/16/14/12/11/48, VSYNC 38, HREF 47 and PCLK 13.
