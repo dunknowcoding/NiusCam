@@ -1,6 +1,7 @@
 #ifdef NIUSCAM_STORAGE_IMPLEMENTATION
 
 #include "NiusCamStorage.h"
+#include "detail/JpegReplacement.h"
 
 #include <SD.h>
 #include <SD_MMC.h>
@@ -111,8 +112,25 @@ NIUSCAM_OPTIONAL_INLINE Result Storage::saveJpeg(const Frame &frame,
 
   String target(path);
   String output = atomic ? target + ".part" : target;
-  if (fs_->exists(output))
-    fs_->remove(output);
+  String backup;
+  if (atomic) {
+    backup = target + ".bak";
+    // Do not move a directory out of the way to install a regular file.
+    if (fs_->exists(target)) {
+      File existing = fs_->open(target, FILE_READ);
+      if (!existing || existing.isDirectory())
+        return Result(Error::StorageFailed);
+    }
+    if (fs_->exists(backup)) {
+      File existing = fs_->open(backup, FILE_READ);
+      if (!existing || existing.isDirectory())
+        return Result(Error::StorageFailed);
+    }
+    if (!detail::recoverJpegTarget(*fs_, target, backup))
+      return Result(Error::StorageFailed);
+  }
+  if (fs_->exists(output) && !fs_->remove(output))
+    return Result(Error::StorageFailed);
   File file = fs_->open(output, FILE_WRITE);
   if (!file)
     return Result(Error::StorageFailed);
@@ -141,14 +159,8 @@ NIUSCAM_OPTIONAL_INLINE Result Storage::saveJpeg(const Frame &frame,
     fs_->remove(output);
     return Result(Error::StorageFailed);
   }
-  if (atomic) {
-    if (fs_->exists(target))
-      fs_->remove(target);
-    if (!fs_->rename(output, target)) {
-      fs_->remove(output);
-      return Result(Error::StorageFailed);
-    }
-  }
+  if (atomic && !detail::commitJpegTarget(*fs_, target, output, backup))
+    return Result(Error::StorageFailed);
   return Result();
 }
 
@@ -168,7 +180,10 @@ NIUSCAM_OPTIONAL_INLINE Result Storage::saveNextJpeg(const Frame &frame,
                                 prefix, static_cast<unsigned long>(index));
     if (length <= 0 || static_cast<size_t>(length) >= sizeof(path))
       return Result(Error::InvalidArgument);
-    if (!fs_->exists(path))
+    const String target(path);
+    const String part = target + ".part";
+    const String backup = target + ".bak";
+    if (!detail::jpegTargetOccupied(*fs_, target, part, backup))
       break;
   }
   if (index >= 1000000UL)

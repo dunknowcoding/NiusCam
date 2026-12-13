@@ -189,9 +189,12 @@ wiring, and test another card.
 
 ### A `.part` file remains
 
-A previous atomic write was interrupted before final rename. On the next write
-to the same path, NiusCam removes the stale temporary file. After power loss,
-remount and verify the card on a computer if the filesystem reports errors.
+A previous atomic save did not finish. If the final JPEG is missing and a
+matching `.bak` exists, the backup contains the previous JPEG. Copy any files
+you want to preserve before retrying. On the next save to the same path,
+NiusCam first attempts to restore a missing target from its backup, then
+clears the stale temporary file. After power loss, verify the filesystem before
+retrying if the card reports errors.
 
 ## HTTP and UDP
 

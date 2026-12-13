@@ -87,15 +87,21 @@ if (!result) {
 
 With `atomic=true`, NiusCam:
 
-1. Removes a stale `/photo.jpg.part` if present.
-2. Writes the complete frame in bounded chunks.
-3. Flushes and closes the temporary file.
-4. Removes an older target file if present.
-5. Renames the temporary file to `/photo.jpg`.
+1. If an interrupted replacement left `/photo.jpg.bak` but no target,
+   restores that backup first. If both exist, removes the stale backup.
+2. Writes the frame to `/photo.jpg.part` in bounded chunks, then flushes
+   and closes it.
+3. Renames an existing target to `/photo.jpg.bak`, then renames the completed
+   temporary file to `/photo.jpg`.
+4. Deletes the backup only after the new target is installed. If the final
+   rename fails, it attempts to restore the backup. If restoration fails,
+   the old JPEG remains in `.bak` and the new JPEG remains in `.part`.
 
-This prevents a normal short write from being presented under the final name.
-It does not turn FAT into a journaled filesystem; sudden power loss can still
-require filesystem repair.
+Use one writer per target and reserve the `.bak` and `.part` paths for NiusCam.
+This prevents an ordinary short write from being published under the final
+name. The two renames are not a filesystem transaction; the final path can be
+absent between them. FAT is not journaled: sudden power loss can still require
+filesystem repair.
 
 The source frame must use `PixelFormat::Jpeg`. NiusCam does not encode an RGB or
 grayscale frame during storage.
@@ -150,7 +156,9 @@ This creates `/photos` when needed, searches for the next unused name such as
 bounded below one million names.
 
 Without a sequence pointer, the method searches from zero each call. Keeping a
-sequence variable is more efficient for repeated captures.
+sequence variable is more efficient for repeated captures. Names with a
+remaining `.part` or `.bak` sidecar are skipped, even if the final file is
+missing, so recording does not overwrite a recoverable interrupted save.
 
 ## Bounded recording
 

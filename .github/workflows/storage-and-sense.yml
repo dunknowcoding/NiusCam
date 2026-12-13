@@ -1,0 +1,24 @@
+name: Storage and XIAO Sense
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulate FAT rename and recovery failures
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror tests/jpeg_replacement.cpp -o /tmp/niuscam-jpeg-replacement
+          /tmp/niuscam-jpeg-replacement
+      - uses: arduino/setup-arduino-cli@v2
+      - run: arduino-cli core install esp32:esp32@3.3.10
+      - name: Compile the XIAO Sense sensor and SD storage examples
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 --library . examples/XiaoSenseOv5640
+          arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 --library . examples/SaveToSD
