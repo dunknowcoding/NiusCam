@@ -54,7 +54,7 @@ void setup() {
     Serial.println(result.message());
     return;
   }
-  Serial.println("Write complete and atomically committed.");
+  Serial.println("Write complete: /NIUSCAM.JPG");
 }
 
 void loop() {}

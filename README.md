@@ -297,7 +297,7 @@ Autofocus is optional and linked only when its header is included. See the
 [autofocus guide](docs/AUTOFOCUS.md) for modes, status values, and electrical
 requirements.
 
-### Save an atomic JPEG to microSD
+### Save a staged JPEG to microSD
 
 ```cpp
 #include <NiusCamStorage.h>
