@@ -5,7 +5,11 @@
 #endif
 
 #include <Arduino.h>
+#if !__has_include(<esp_camera.h>)
+#error "NiusCam requires esp_camera.h and a supported DVP target. A MIPI CSI sensor needs a separate camera backend."
+#else
 #include <esp_camera.h>
+#endif
 
 namespace NiusCam {
 

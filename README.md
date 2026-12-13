@@ -410,3 +410,14 @@ Unused optional modules are not linked into the final firmware.
 NiusCam is licensed under the Apache License 2.0. It uses, but does not vendor,
 Espressif's Apache-2.0 `esp32-camera` component supplied by Arduino-ESP32. See
 [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+### XIAO ESP32-S3 Sense revision check
+
+The [Seeed product notes](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
+describe the change from OV2640 to OV3660. Select the Sense auto profile for
+an unknown sensor and check the probed ID before selecting a fixed profile.
+For the Sense expansion board the existing mapping is XCLK 10, SIOD 40, SIOC 39,
+D0..D7 15/17/18/16/14/12/11/48, VSYNC 38, HREF 47 and PCLK 13.
+Verify the actual connector and camera ribbon before reusing this mapping.
+A bare S3 or Plus board does not identify the attached camera. ESP32-P4 MIPI CSI
+and STM32 DCMI require independent transports. Do not use S3 pin defaults on them.
